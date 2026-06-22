@@ -144,8 +144,8 @@
         }
 
         .subtitle-container {
-            min-height: 120px;
-            padding: 30px;
+            min-height: 180px;
+            padding: 20px 30px;
             background: linear-gradient(to bottom, #111, #1a1a2e);
             display: flex;
             align-items: center;
@@ -153,12 +153,44 @@
             text-align: center;
         }
 
-        .subtitle-text {
-            font-size: 1.8rem;
-            line-height: 1.6;
-            color: #fff;
-            text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.9);
+        .subtitle-lines {
+            font-size: 1.2rem;
+            line-height: 1.8;
+            color: #666;
+            text-shadow: 1px 1px 4px rgba(0, 0, 0, 0.7);
             max-width: 900px;
+            width: 100%;
+        }
+
+        .subtitle-line {
+            padding: 8px 16px;
+            margin: 2px 0;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+        }
+
+        .subtitle-line.previous {
+            color: #888;
+            font-size: 1rem;
+        }
+
+        .subtitle-line.current {
+            color: #fff;
+            font-size: 1.4rem;
+            font-weight: 600;
+            background: rgba(233, 69, 96, 0.2);
+            border-left: 3px solid #e94560;
+            padding-left: 13px;
+        }
+
+        .subtitle-line.next {
+            color: #888;
+            font-size: 1rem;
+        }
+
+        .subtitle-line.next-2 {
+            color: #555;
+            font-size: 0.9rem;
         }
 
         .info-panel {
@@ -221,7 +253,7 @@
                 </video>
             </div>
             <div class="subtitle-container">
-                <div class="subtitle-text" id="subtitleText"></div>
+                <div class="subtitle-lines" id="subtitleLines"></div>
             </div>
         </div>
 
@@ -270,7 +302,7 @@
         const videoSelect = document.getElementById('videoSelect');
         const loadBtn = document.getElementById('loadBtn');
         const videoPlayer = document.getElementById('videoPlayer');
-        const subtitleText = document.getElementById('subtitleText');
+        const subtitleLines = document.getElementById('subtitleLines');
         const noVideo = document.getElementById('noVideo');
         const videoWrapper = document.getElementById('videoWrapper');
         const infoPanel = document.getElementById('infoPanel');
@@ -383,25 +415,24 @@
             }
         }
 
-        // Update subtitle display
+        // Update subtitle display (shows 4 lines: previous, current, next, next+1)
         function updateSubtitle(currentTime) {
             if (currentSubtitles.length === 0) {
-                subtitleText.textContent = '';
+                subtitleLines.innerHTML = '';
                 return;
             }
             
-            // Find subtitle that spans current time
-            // Use binary search for efficiency
+            // Find current subtitle index using binary search
             let left = 0;
             let right = currentSubtitles.length - 1;
-            let found = null;
+            let currentIndex = -1;
             
             while (left <= right) {
                 const mid = Math.floor((left + right) / 2);
                 const sub = currentSubtitles[mid];
                 
                 if (currentTime >= sub.startTime && currentTime <= sub.endTime) {
-                    found = sub;
+                    currentIndex = mid;
                     break;
                 } else if (currentTime < sub.startTime) {
                     right = mid - 1;
@@ -410,7 +441,45 @@
                 }
             }
             
-            subtitleText.textContent = found ? found.text : '';
+            // Build subtitle lines HTML
+            let html = '';
+            
+            // Previous line (index - 1)
+            if (currentIndex > 0) {
+                html += `<div class="subtitle-line previous">${escapeHtml(currentSubtitles[currentIndex - 1].text)}</div>`;
+            } else {
+                html += `<div class="subtitle-line previous">&nbsp;</div>`;
+            }
+            
+            // Current line (highlighted)
+            if (currentIndex >= 0) {
+                html += `<div class="subtitle-line current">${escapeHtml(currentSubtitles[currentIndex].text)}</div>`;
+            } else {
+                html += `<div class="subtitle-line current">&nbsp;</div>`;
+            }
+            
+            // Next line (index + 1)
+            if (currentIndex >= 0 && currentIndex < currentSubtitles.length - 1) {
+                html += `<div class="subtitle-line next">${escapeHtml(currentSubtitles[currentIndex + 1].text)}</div>`;
+            } else {
+                html += `<div class="subtitle-line next">&nbsp;</div>`;
+            }
+            
+            // Next+1 line (index + 2)
+            if (currentIndex >= 0 && currentIndex < currentSubtitles.length - 2) {
+                html += `<div class="subtitle-line next-2">${escapeHtml(currentSubtitles[currentIndex + 2].text)}</div>`;
+            } else {
+                html += `<div class="subtitle-line next-2">&nbsp;</div>`;
+            }
+            
+            subtitleLines.innerHTML = html;
+        }
+        
+        // Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
         }
 
         // Format time as HH:MM:SS

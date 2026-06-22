@@ -729,6 +729,48 @@
             }
         });
 
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            // Only handle if video is loaded and metadata available
+            if (currentVideoIndex < 0 || !metadataLoaded) return;
+
+            // Ignore if user is typing in input fields
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+
+            const duration = videoPlayer.duration;
+
+            switch (e.key) {
+                case 'ArrowLeft':
+                    e.preventDefault();
+                    pendingSeekTime = null;
+                    const currentLeft = videoPlayer.currentTime;
+                    const targetLeft = Math.max(0, currentLeft - 5);
+                    console.log('Keyboard: -5s', formatTime(currentLeft), '→', formatTime(targetLeft));
+                    videoPlayer.currentTime = targetLeft;
+                    break;
+
+                case 'ArrowRight':
+                    e.preventDefault();
+                    pendingSeekTime = null;
+                    const currentRight = videoPlayer.currentTime;
+                    const targetRight = Math.min(duration, currentRight + 5);
+                    console.log('Keyboard: +5s', formatTime(currentRight), '→', formatTime(targetRight));
+                    videoPlayer.currentTime = targetRight;
+                    break;
+
+                case ' ':
+                    e.preventDefault();
+                    if (videoPlayer.paused) {
+                        videoPlayer.play();
+                        console.log('Keyboard: Play');
+                    } else {
+                        videoPlayer.pause();
+                        console.log('Keyboard: Pause');
+                    }
+                    break;
+            }
+        });
+
         // Initialize
         initDropdown();
         

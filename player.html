@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monogatari Books Player</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 2rem;
+            color: #e94560;
+        }
+
+        .controls {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+
+        .file-selector {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        label {
+            font-weight: 600;
+            color: #ddd;
+        }
+
+        select {
+            flex: 1;
+            min-width: 300px;
+            padding: 12px 15px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255, 255, 255, 0.15);
+            color: #fff;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        select option {
+            background: #1a1a2e;
+            color: #fff;
+        }
+
+        button {
+            padding: 12px 25px;
+            border-radius: 8px;
+            border: none;
+            background: #e94560;
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            background: #ff6b6b;
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .time-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .time-controls button {
+            padding: 10px 20px;
+        }
+
+        .time-input-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .time-input-group input[type="number"] {
+            width: 60px;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255, 255, 255, 0.15);
+            color: #fff;
+            font-size: 1rem;
+            text-align: center;
+        }
+
+        .time-display {
+            font-size: 1.1rem;
+            color: #e94560;
+            min-width: 100px;
+        }
+
+        .player-container {
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .video-wrapper {
+            position: relative;
+            width: 100%;
+        }
+
+        video {
+            width: 100%;
+            display: block;
+            background: #000;
+        }
+
+        .subtitle-container {
+            min-height: 120px;
+            padding: 30px;
+            background: linear-gradient(to bottom, #111, #1a1a2e);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .subtitle-text {
+            font-size: 1.8rem;
+            line-height: 1.6;
+            color: #fff;
+            text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.9);
+            max-width: 900px;
+        }
+
+        .info-panel {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+
+        .info-panel strong {
+            color: #e94560;
+        }
+
+        .no-video {
+            text-align: center;
+            padding: 100px 20px;
+            color: #666;
+        }
+
+        .no-video p {
+            font-size: 1.2rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Monogatari Books Player</h1>
+        
+        <div class="controls">
+            <div class="file-selector">
+                <label for="videoSelect">Select Video:</label>
+                <select id="videoSelect">
+                    <option value="">-- Choose a video --</option>
+                </select>
+                <button id="loadBtn">Load</button>
+            </div>
+            
+            <div class="time-controls">
+                <button id="prev5Btn" disabled>-5s</button>
+                <button id="next5Btn" disabled>+5s</button>
+                <div class="time-input-group">
+                    <label>Jump to:</label>
+                    <input type="number" id="jumpMin" min="0" max="999" placeholder="min" disabled>
+                    <input type="number" id="jumpSec" min="0" max="59" placeholder="sec" disabled>
+                    <button id="jumpBtn" disabled>Go</button>
+                </div>
+                <div class="time-display" id="timeDisplay">00:00:00</div>
+            </div>
+        </div>
+
+        <div class="player-container" id="playerContainer">
+            <div class="no-video" id="noVideo">
+                <p>Select a video to start watching</p>
+            </div>
+            <div class="video-wrapper" id="videoWrapper" style="display: none;">
+                <video id="videoPlayer" controls preload="auto">
+                    Your browser does not support the video tag.
+                </video>
+            </div>
+            <div class="subtitle-container">
+                <div class="subtitle-text" id="subtitleText"></div>
+            </div>
+        </div>
+
+        <div class="info-panel" id="infoPanel">
+            <strong>Tip:</strong> Your progress is automatically saved. When you return, playback will resume from where you left off.
+        </div>
+    </div>
+
+    <script>
+        // Video file list (relative paths from MonogatariBooks/)
+        const videoFiles = [
+            { mp4: 'MP4/01 - 化物語 上 (神谷 浩史).mp4', srt: 'Audiobook SRT Subs/01 - 化物語 上 (神谷 浩史).srt', name: '01 - 化物語 上 (神谷 浩史)' },
+            { mp4: 'MP4/02.mp4', srt: 'Audiobook SRT Subs/02 - 化物語 中 (加藤 英美里).srt', name: '02 - 化物語 中 (加藤 英美里)' },
+            { mp4: 'MP4/03 - 化物語 下 (斎藤 千和).mp4', srt: 'Audiobook SRT Subs/03 - 化物語 下 (斎藤 千和).srt', name: '03 - 化物語 下 (斎藤 千和)' },
+            { mp4: 'MP4/04 - 傷物語 (井上 麻里奈).mp4', srt: 'Audiobook SRT Subs/04 - 傷物語 (井上 麻里奈).srt', name: '04 - 傷物語 (井上 麻里奈)' },
+            { mp4: 'MP4/05 - 偽物語 上 (櫻井 孝宏).mp4', srt: 'Audiobook SRT Subs/05 - 偽物語 上 (櫻井 孝宏).srt', name: '05 - 偽物語 上 (櫻井 孝宏)' },
+            { mp4: 'MP4/06 - 偽物語 下 (坂本 真綾).mp4', srt: 'Audiobook SRT Subs/06 - 偽物語 下 (坂本 真綾).srt', name: '06 - 偽物語 下 (坂本 真綾)' },
+            { mp4: 'MP4/07 - 猫物語　黒 (加藤 英美里).mp4', srt: 'Audiobook SRT Subs/07 - 猫物語　黒 (加藤 英美里).srt', name: '07 - 猫物語 黒 (加藤 英美里)' },
+            { mp4: 'MP4/07.mp4', srt: 'Audiobook SRT Subs/07 - 猫物語　黒 (加藤 英美里).srt', name: '07 - 猫物語 黒 (alternative)' },
+            { mp4: 'MP4/08 - 猫物語　白 (沢城 みゆき).mp4', srt: 'Audiobook SRT Subs/08 - 猫物語　白 (沢城 みゆき).srt', name: '08 - 猫物語 白 (沢城 みゆき)' },
+            { mp4: 'MP4/09 - 傾物語 (井口 裕香).mp4', srt: 'Audiobook SRT Subs/09 - 傾物語 (井口 裕香).srt', name: '09 - 傾物語 (井口 裕香)' },
+            { mp4: 'MP4/10 - 花物語 (堀江 由衣).mp4', srt: 'Audiobook SRT Subs/10 - 花物語 (堀江 由衣).srt', name: '10 - 花物語 (堀江 由衣)' },
+            { mp4: 'MP4/11 - 囮物語 (三木 眞一郎).mp4', srt: 'Audiobook SRT Subs/11 - 囮物語 (三木 眞一郎).srt', name: '11 - 囮物語 (三木 眞一郎)' },
+            { mp4: 'MP4/12 - 鬼物語 (喜多村 英梨).mp4', srt: 'Audiobook SRT Subs/12 - 鬼物語 (喜多村 英梨).srt', name: '12 - 鬼物語 (喜多村 英梨)' },
+            { mp4: 'MP4/13 - 恋物語 (ゆきの さつき).mp4', srt: 'Audiobook SRT Subs/13 - 恋物語 (ゆきの さつき).srt', name: '13 - 恋物語 (ゆきの さつき)' },
+            { mp4: 'MP4/14 - 憑物語 (白石 涼子).mp4', srt: 'Audiobook SRT Subs/14 - 憑物語 (白石 涼子).srt', name: '14 - 憑物語 (白石 涼子)' },
+            { mp4: 'MP4/15 - 暦物語 (早見 沙織).mp4', srt: 'Audiobook SRT Subs/15 - 暦物語 (早見 沙織).srt', name: '15 - 暦物語 (早見 沙織)' },
+            { mp4: 'MP4/16 - 終物語　上 (水橋 かおり).mp4', srt: 'Audiobook SRT Subs/16 - 終物語　上 (水橋 かおり).srt', name: '16 - 終物語 上 (水橋 かおり)' },
+            { mp4: 'MP4/17 - 終物語　中 (斎藤 千和).mp4', srt: 'Audiobook SRT Subs/17 終物語　中 斎藤 千和.srt', name: '17 - 終物語 中 (斎藤 千和)' },
+            { mp4: 'MP4/18 - 終物語　下 (加藤 英美里).mp4', srt: 'Audiobook SRT Subs/18 - 終物語　下 (加藤 英美里).srt', name: '18 - 終物語 下 (加藤 英美里)' },
+            { mp4: 'MP4/19 - 続・終物語 (井上 麻里奈).mp4', srt: 'Audiobook SRT Subs/19 - 続・終物語 (井上 麩里奈).srt', name: '19 - 続・終物語 (井上 麩里奈)' },
+            { mp4: 'MP4/20 - 愚物語 (櫻井 孝宏).mp4', srt: 'Audiobook SRT Subs/20 - 愚物語 (櫻井 孝宏).srt', name: '20 - 愚物語 (櫻井 孝宏)' },
+            { mp4: 'MP4/21 - 業物語 (三木 眞一郎).mp4', srt: 'Audiobook SRT Subs/21 - 業物語 (三木 眞一郎).srt', name: '21 - 業物語 (三木 眞一郎)' },
+            { mp4: 'MP4/22 - 撫物語 (ゆきの さつき).mp4', srt: 'Audiobook SRT Subs/22 - 撫物語 (ゆきの さつき).srt', name: '22 - 撫物語 (ゆきの さつき)' },
+            { mp4: 'MP4/23 - 結物語 (花澤 香菜).mp4', srt: 'Audiobook SRT Subs/23 - 結物語 (花澤 香菜).srt', name: '23 - 結物語 (花澤 香菜)' },
+            { mp4: 'MP4/24 - 忍物語 (白石 涼子).mp4', srt: 'Audiobook SRT Subs/24 - 忍物語 (白石 涼子).srt', name: '24 - 忍物語 (白石 涼子)' },
+            { mp4: 'MP4/25 - 宵物語 (ゆきの さつき).mp4', srt: 'Audiobook SRT Subs/25 - 宵物語 (ゆきの さつき).srt', name: '25 - 宵物語 (ゆきの さつき)' },
+            { mp4: 'MP4/26 - 余物語 (早見 沙織).mp4', srt: 'Audiobook SRT Subs/26 - 余物語 (早見 沙織).srt', name: '26 - 余物語 (早見 沙織)' },
+            { mp4: 'MP4/27 - 扇物語 (堀江 由衣).mp4', srt: 'Audiobook SRT Subs/27 - 扇物語 (堀江 由衣).srt', name: '27 - 扇物語 (堀江 由衣)' },
+            { mp4: 'MP4/28 - 死物語　上 (白石 涼子).mp4', srt: 'Audiobook SRT Subs/28 - 死物語　上 (白石 涼子).srt', name: '28 - 死物語 上 (白石 涼子)' },
+            { mp4: 'MP4/29 - 死物語　下 (加藤 英美里).mp4', srt: 'Audiobook SRT Subs/29 - 死物語　下 (加藤 英美里).srt', name: '29 - 死物語 下 (加藤 英美里)' },
+            { mp4: 'MP4/30 - 戦物語 (日笠 陽子).mp4', srt: 'Audiobook SRT Subs/30 - 戦物語 (日笠 陽子).srt', name: '30 - 戦物語 (日笠 陽子)' }
+        ];
+
+        // DOM elements
+        const videoSelect = document.getElementById('videoSelect');
+        const loadBtn = document.getElementById('loadBtn');
+        const videoPlayer = document.getElementById('videoPlayer');
+        const subtitleText = document.getElementById('subtitleText');
+        const noVideo = document.getElementById('noVideo');
+        const videoWrapper = document.getElementById('videoWrapper');
+        const infoPanel = document.getElementById('infoPanel');
+        const prev5Btn = document.getElementById('prev5Btn');
+        const next5Btn = document.getElementById('next5Btn');
+        const jumpMin = document.getElementById('jumpMin');
+        const jumpSec = document.getElementById('jumpSec');
+        const jumpBtn = document.getElementById('jumpBtn');
+        const timeDisplay = document.getElementById('timeDisplay');
+
+        // State
+        let currentSubtitles = [];
+        let currentVideoIndex = -1;
+        let lastSavedTime = 0;
+        let pendingSeekTime = null; // Time to seek after metadata loads
+        let metadataLoaded = false; // Flag to track if metadata has loaded
+
+        // Initialize dropdown
+        function initDropdown() {
+            videoFiles.forEach((file, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = file.name;
+                videoSelect.appendChild(option);
+            });
+        }
+
+        // Parse SRT timestamp to seconds (handles both comma and dot for milliseconds)
+        function parseTimestamp(timestamp) {
+            // Normalize: replace comma with dot for milliseconds
+            const normalized = timestamp.replace(',', '.');
+            const match = normalized.match(/(\d{2}):(\d{2}):(\d{2})\.(\d{3})/);
+            if (!match) return 0;
+            const hours = parseInt(match[1], 10);
+            const minutes = parseInt(match[2], 10);
+            const seconds = parseInt(match[3], 10);
+            const milliseconds = parseInt(match[4], 10);
+            return hours * 3600 + minutes * 60 + seconds + milliseconds / 1000;
+        }
+
+        // Parse SRT file content
+        function parseSRT(content) {
+            const subtitles = [];
+            
+            // Normalize line endings and split into blocks
+            const normalizedContent = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+            const blocks = normalizedContent.split(/\n\n+/);
+            
+            for (const block of blocks) {
+                if (!block.trim()) continue;
+                
+                const lines = block.split('\n').map(l => l.trim());
+                if (lines.length < 3) continue;
+                
+                // Find timestamp line (usually second line)
+                let timeLineIndex = 1;
+                const timeMatch = lines[timeLineIndex].match(/(\d{2}:\d{2}:\d{2}[,\.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,\.]\d{3})/);
+                
+                if (!timeMatch) {
+                    // Try to find timestamp in other lines
+                    for (let i = 0; i < lines.length; i++) {
+                        const match = lines[i].match(/(\d{2}:\d{2}:\d{2}[,\.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,\.]\d{3})/);
+                        if (match) {
+                            timeLineIndex = i;
+                            timeMatch = match;
+                            break;
+                        }
+                    }
+                }
+                
+                if (!timeMatch) continue;
+                
+                const startTime = parseTimestamp(timeMatch[1]);
+                const endTime = parseTimestamp(timeMatch[2]);
+                
+                // All lines after timestamp are subtitle text
+                const text = lines.slice(timeLineIndex + 1).join('\n');
+                
+                if (startTime >= 0 && endTime > startTime && text) {
+                    subtitles.push({ startTime, endTime, text });
+                }
+            }
+            
+            // Sort by start time
+            subtitles.sort((a, b) => a.startTime - b.startTime);
+            
+            console.log(`Parsed ${subtitles.length} subtitles`);
+            if (subtitles.length > 0) {
+                console.log('First subtitle:', subtitles[0]);
+                console.log('Last subtitle:', subtitles[subtitles.length - 1]);
+            }
+            
+            return subtitles;
+        }
+
+        // Load subtitles
+        async function loadSubtitles(srtPath) {
+            try {
+                const response = await fetch(srtPath);
+                if (!response.ok) {
+                    console.error('Failed to load subtitles:', response.status);
+                    currentSubtitles = [];
+                    return;
+                }
+                const content = await response.text();
+                currentSubtitles = parseSRT(content);
+            } catch (error) {
+                console.error('Error loading subtitles:', error);
+                currentSubtitles = [];
+            }
+        }
+
+        // Update subtitle display
+        function updateSubtitle(currentTime) {
+            if (currentSubtitles.length === 0) {
+                subtitleText.textContent = '';
+                return;
+            }
+            
+            // Find subtitle that spans current time
+            // Use binary search for efficiency
+            let left = 0;
+            let right = currentSubtitles.length - 1;
+            let found = null;
+            
+            while (left <= right) {
+                const mid = Math.floor((left + right) / 2);
+                const sub = currentSubtitles[mid];
+                
+                if (currentTime >= sub.startTime && currentTime <= sub.endTime) {
+                    found = sub;
+                    break;
+                } else if (currentTime < sub.startTime) {
+                    right = mid - 1;
+                } else {
+                    left = mid + 1;
+                }
+            }
+            
+            subtitleText.textContent = found ? found.text : '';
+        }
+
+        // Format time as HH:MM:SS
+        function formatTime(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = Math.floor(seconds % 60);
+            return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }
+
+        // Save progress to localStorage
+        function saveProgress() {
+            if (currentVideoIndex < 0) return;
+            
+            const currentTime = videoPlayer.currentTime;
+            // Only save if time changed by more than 1 second (reduce storage writes)
+            if (Math.abs(currentTime - lastSavedTime) < 1) return;
+            
+            lastSavedTime = currentTime;
+            
+            const progress = {
+                videoIndex: currentVideoIndex,
+                currentTime: currentTime,
+                duration: videoPlayer.duration || 0,
+                timestamp: Date.now()
+            };
+            
+            try {
+                localStorage.setItem('monogatariPlayerProgress', JSON.stringify(progress));
+                console.log('Progress saved:', formatTime(currentTime));
+            } catch (e) {
+                console.error('Failed to save progress:', e);
+            }
+        }
+
+        // Load progress from localStorage
+        function loadProgress() {
+            try {
+                const saved = localStorage.getItem('monogatariPlayerProgress');
+                if (!saved) return null;
+                return JSON.parse(saved);
+            } catch (e) {
+                console.error('Failed to load progress:', e);
+                return null;
+            }
+        }
+
+        // Helper: check if time is within seekable range
+        function isSeekable(time) {
+            const seekable = videoPlayer.seekable;
+            for (let i = 0; i < seekable.length; i++) {
+                if (time >= seekable.start(i) && time <= seekable.end(i)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        
+        // Helper: get the maximum seekable position
+        function getMaxSeekable() {
+            const seekable = videoPlayer.seekable;
+            console.log('seekable.length:', seekable.length);
+            let max = 0;
+            for (let i = 0; i < seekable.length; i++) {
+                const start = seekable.start(i);
+                const end = seekable.end(i);
+                console.log(`seekable range ${i}: start=${start}, end=${end}`);
+                max = Math.max(max, end);
+            }
+            console.log('maxSeekable:', max);
+            return max;
+        }
+        
+        // Helper: get seekable range description
+        function getSeekableRange() {
+            const seekable = videoPlayer.seekable;
+            if (seekable.length === 0) return 'none';
+            const ranges = [];
+            for (let i = 0; i < seekable.length; i++) {
+                ranges.push(`${formatTime(seekable.start(i))}-${formatTime(seekable.end(i))}`);
+            }
+            return ranges.join(', ');
+        }
+        
+        // Helper: safe seek with fallback
+        function safeSeek(target) {
+            const maxSeekable = getMaxSeekable();
+            const duration = videoPlayer.duration;
+            console.log('Attempting seek to:', formatTime(target), 'Duration:', formatTime(duration));
+            
+            // With fast-start, we should be able to seek anywhere
+            // Just try it directly
+            if (target >= 0 && target <= duration) {
+                console.log('Setting currentTime to:', target);
+                videoPlayer.currentTime = target;
+            } else {
+                console.log('Target out of duration range');
+            }
+        }
+        function setTimeControlsEnabled(enabled) {
+            prev5Btn.disabled = !enabled;
+            next5Btn.disabled = !enabled;
+            jumpMin.disabled = !enabled;
+            jumpSec.disabled = !enabled;
+            jumpBtn.disabled = !enabled;
+        }
+
+        // Load video
+        async function loadVideo(index, startTime = 0) {
+            if (index < 0 || index >= videoFiles.length) return;
+            
+            currentVideoIndex = index;
+            const file = videoFiles[index];
+            
+            // Reset metadata flag for new video
+            metadataLoaded = false;
+            
+            // Set pending seek time (will be applied when metadata loads)
+            pendingSeekTime = startTime > 0 ? startTime : null;
+            
+            // Disable time controls until metadata loads
+            setTimeControlsEnabled(false);
+            
+            // Show video player
+            noVideo.style.display = 'none';
+            videoWrapper.style.display = 'block';
+            
+            // Load video source
+            videoPlayer.src = file.mp4;
+            videoPlayer.load();
+            
+            // Load subtitles
+            await loadSubtitles(file.srt);
+            
+            // Update info
+            infoPanel.innerHTML = `<strong>Now Playing:</strong> ${file.name} <span style="color:#888">(loading...)</span>`;
+            
+            // Try to play
+            videoPlayer.play().catch(err => {
+                console.log('Autoplay prevented - user needs to click play:', err);
+            });
+        }
+        
+        // Metadata loaded handler - set up once globally
+        videoPlayer.addEventListener('loadedmetadata', () => {
+            metadataLoaded = true;
+            console.log('Metadata loaded. Duration:', videoPlayer.duration, 'formatTime:', formatTime(videoPlayer.duration));
+            console.log('seekable after metadata:', videoPlayer.seekable.length);
+            
+            // Enable time controls now that metadata is available
+            setTimeControlsEnabled(true);
+            infoPanel.innerHTML = infoPanel.innerHTML.replace('<span style="color:#888">(loading...)</span>', '');
+            
+            // Apply pending seek if set (and hasn't been manually changed)
+            if (pendingSeekTime !== null && pendingSeekTime > 0 && pendingSeekTime < videoPlayer.duration) {
+                console.log('Applying pending seek to:', formatTime(pendingSeekTime));
+                videoPlayer.currentTime = pendingSeekTime;
+                lastSavedTime = pendingSeekTime;
+                pendingSeekTime = null;
+            }
+        });
+        
+        // Also listen for canplay - when enough data is buffered for playback
+        videoPlayer.addEventListener('canplay', () => {
+            console.log('canplay event. seekable:', videoPlayer.seekable.length, 'buffered:', videoPlayer.buffered.length);
+            if (videoPlayer.seekable.length > 0) {
+                console.log('seekable range: 0 -', videoPlayer.seekable.end(0));
+            }
+        });
+        
+        // Log when seeking completes to debug
+        videoPlayer.addEventListener('seeked', () => {
+            console.log('Seek completed →', formatTime(videoPlayer.currentTime));
+        });
+
+        // Time control handlers
+        prev5Btn.addEventListener('click', () => {
+            if (currentVideoIndex >= 0 && metadataLoaded) {
+                pendingSeekTime = null;
+                const current = videoPlayer.currentTime;
+                const target = Math.max(0, current - 5);
+                console.log('Seeking -5s:', formatTime(current), '→', formatTime(target));
+                console.log('Seekable:', getSeekableRange());
+                console.log('Buffered:', videoPlayer.buffered.length > 0 ? formatTime(videoPlayer.buffered.end(0)) : 'none');
+                videoPlayer.currentTime = target;
+            }
+        });
+
+        next5Btn.addEventListener('click', () => {
+            if (currentVideoIndex >= 0 && metadataLoaded) {
+                pendingSeekTime = null;
+                const current = videoPlayer.currentTime;
+                const duration = videoPlayer.duration;
+                const target = Math.min(duration, current + 5);
+                console.log('Seeking +5s:', formatTime(current), '→', formatTime(target));
+                console.log('Seekable:', getSeekableRange());
+                console.log('Buffered:', videoPlayer.buffered.length > 0 ? formatTime(videoPlayer.buffered.end(0)) : 'none');
+                videoPlayer.currentTime = target;
+            }
+        });
+
+        jumpBtn.addEventListener('click', () => {
+            if (currentVideoIndex >= 0 && metadataLoaded) {
+                pendingSeekTime = null;
+                const duration = videoPlayer.duration;
+                const min = parseInt(jumpMin.value) || 0;
+                const sec = parseInt(jumpSec.value) || 0;
+                const target = min * 60 + sec;
+                console.log('Jumping to:', formatTime(target));
+                console.log('Seekable:', getSeekableRange());
+                console.log('Buffered:', videoPlayer.buffered.length > 0 ? formatTime(videoPlayer.buffered.end(0)) : 'none');
+                
+                if (target >= 0 && target < duration) {
+                    videoPlayer.currentTime = target;
+                } else {
+                    console.log('Target out of video duration');
+                }
+            }
+        });
+
+        // Video player events
+        videoPlayer.addEventListener('timeupdate', () => {
+            if (currentVideoIndex >= 0) {
+                updateSubtitle(videoPlayer.currentTime);
+                timeDisplay.textContent = formatTime(videoPlayer.currentTime);
+                saveProgress();
+            }
+        });
+
+        // Save progress when leaving page
+        window.addEventListener('beforeunload', () => {
+            saveProgress();
+        });
+
+        // File selector events
+        loadBtn.addEventListener('click', () => {
+            const index = parseInt(videoSelect.value);
+            if (!isNaN(index) && index >= 0) {
+                loadVideo(index);
+            }
+        });
+
+        videoSelect.addEventListener('change', () => {
+            const index = parseInt(videoSelect.value);
+            if (!isNaN(index) && index >= 0) {
+                loadVideo(index);
+            }
+        });
+
+        // Initialize
+        initDropdown();
+        
+        // Restore last session
+        const savedProgress = loadProgress();
+        if (savedProgress && savedProgress.videoIndex >= 0 && savedProgress.videoIndex < videoFiles.length) {
+            console.log('Restoring session:', savedProgress);
+            videoSelect.value = savedProgress.videoIndex;
+            loadVideo(savedProgress.videoIndex, savedProgress.currentTime || 0);
+        }
+    </script>
+</body>
+</html>

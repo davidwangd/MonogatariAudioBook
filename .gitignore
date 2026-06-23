@@ -1,0 +1,19 @@
+# Media files (large, not tracked)
+Audiobook M4B/
+Audiobook SRT Subs/
+Book EPUB/
+MP4/
+
+# Logs
+server.log
+
+# OpenCode config
+.omo/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# OS files
+.DS_Store
+Thumbs.db

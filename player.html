@@ -125,6 +125,67 @@
             min-width: 100px;
         }
 
+        .chapters-panel {
+            display: none;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .chapters-header {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .chapters-count {
+            color: #888;
+            font-size: 0.85rem;
+        }
+
+        .chapter-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        button.chapter-tag {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.1);
+            color: #ddd;
+            font-size: 0.9rem;
+            font-weight: 600;
+            line-height: 1.2;
+        }
+
+        button.chapter-tag:hover {
+            background: rgba(233, 69, 96, 0.8);
+            border-color: #e94560;
+            transform: translateY(-1px);
+        }
+
+        button.chapter-tag.active {
+            background: #e94560;
+            border-color: #e94560;
+            color: #fff;
+        }
+
+        .chapter-time {
+            font-size: 0.7rem;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.65);
+        }
+
+        button.chapter-tag.active .chapter-time {
+            color: rgba(255, 255, 255, 0.9);
+        }
+
         .player-container {
             background: #000;
             border-radius: 12px;
@@ -241,6 +302,14 @@
                 </div>
                 <div class="time-display" id="timeDisplay">00:00:00</div>
             </div>
+
+            <div class="chapters-panel" id="chaptersPanel">
+                <div class="chapters-header">
+                    <label>Chapters:</label>
+                    <span class="chapters-count" id="chaptersCount"></span>
+                </div>
+                <div class="chapter-tags" id="chapterTags"></div>
+            </div>
         </div>
 
         <div class="player-container" id="playerContainer">
@@ -312,9 +381,14 @@
         const jumpSec = document.getElementById('jumpSec');
         const jumpBtn = document.getElementById('jumpBtn');
         const timeDisplay = document.getElementById('timeDisplay');
+        const chaptersPanel = document.getElementById('chaptersPanel');
+        const chapterTags = document.getElementById('chapterTags');
+        const chaptersCount = document.getElementById('chaptersCount');
 
         // State
         let currentSubtitles = [];
+        let currentChapters = [];
+        let activeChapterIndex = -1;
         let currentVideoIndex = -1;
         let lastSavedTime = 0;
         let pendingSeekTime = null; // Time to seek after metadata loads
@@ -413,6 +487,100 @@
                 console.error('Error loading subtitles:', error);
                 currentSubtitles = [];
             }
+        }
+
+        // Load chapters extracted from the SRT file
+        async function loadChapters(srtPath, videoIndex) {
+            const encodedPath = srtPath.split('/').map(encodeURIComponent).join('/');
+            try {
+                const response = await fetch(`/api/chapters/${encodedPath}`);
+                const data = await response.json();
+                if (videoIndex !== currentVideoIndex) return;
+                if (!response.ok) {
+                    console.error('Failed to load chapters:', data.error || response.status);
+                    renderChapters([]);
+                    return;
+                }
+                renderChapters(data.chapters || []);
+            } catch (error) {
+                console.error('Error loading chapters:', error);
+                if (videoIndex === currentVideoIndex) renderChapters([]);
+            }
+        }
+
+        // Render clickable chapter tags
+        function renderChapters(chapters) {
+            currentChapters = chapters;
+            activeChapterIndex = -1;
+            chapterTags.innerHTML = '';
+
+            if (currentChapters.length === 0) {
+                chaptersPanel.style.display = 'none';
+                chaptersCount.textContent = '';
+                return;
+            }
+
+            currentChapters.forEach((chapter, index) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'chapter-tag';
+                const occurrence = chapter.occurrence > 1 ? ` (occurrence ${chapter.occurrence})` : '';
+                button.title = `Chapter ${chapter.label}${occurrence} - ${chapter.startTime}`;
+
+                const number = document.createElement('span');
+                number.className = 'chapter-number';
+                number.textContent = chapter.label;
+
+                const time = document.createElement('span');
+                time.className = 'chapter-time';
+                time.textContent = chapter.startTime;
+
+                button.appendChild(number);
+                button.appendChild(time);
+                button.addEventListener('click', () => jumpToChapter(index));
+                chapterTags.appendChild(button);
+            });
+
+            chaptersPanel.style.display = 'block';
+            chaptersCount.textContent = `(${currentChapters.length})`;
+        }
+
+        // Seek to a chapter start time
+        function jumpToChapter(index) {
+            const chapter = currentChapters[index];
+            if (!chapter) return;
+
+            const target = chapter.start + 0.01;
+            if (metadataLoaded) {
+                pendingSeekTime = null;
+                videoPlayer.currentTime = Math.min(target, videoPlayer.duration || target);
+                videoPlayer.play().catch(() => {});
+            } else {
+                pendingSeekTime = target;
+            }
+
+            updateActiveChapter(target);
+        }
+
+        // Highlight the chapter containing the current playback position
+        function updateActiveChapter(currentTime) {
+            if (currentChapters.length === 0) return;
+
+            let index = -1;
+            for (let i = 0; i < currentChapters.length; i++) {
+                if (currentTime >= currentChapters[i].start) {
+                    index = i;
+                } else {
+                    break;
+                }
+            }
+
+            if (index === activeChapterIndex) return;
+            activeChapterIndex = index;
+
+            Array.from(chapterTags.children).forEach((tag, i) => {
+                tag.classList.toggle('active', i === index);
+            });
         }
 
         // Update subtitle display (shows 4 lines: previous, current, next, next+1)
@@ -593,6 +761,9 @@
             
             currentVideoIndex = index;
             const file = videoFiles[index];
+
+            // Clear chapters from the previous video while the new ones load
+            renderChapters([]);
             
             // Reset metadata flag for new video
             metadataLoaded = false;
@@ -613,6 +784,9 @@
             
             // Load subtitles
             await loadSubtitles(file.srt);
+
+            // Load chapter markers from the same subtitle file
+            await loadChapters(file.srt, index);
             
             // Update info
             infoPanel.innerHTML = `<strong>Now Playing:</strong> ${file.name} <span style="color:#888">(loading...)</span>`;
@@ -638,6 +812,7 @@
                 console.log('Applying pending seek to:', formatTime(pendingSeekTime));
                 videoPlayer.currentTime = pendingSeekTime;
                 lastSavedTime = pendingSeekTime;
+                updateActiveChapter(pendingSeekTime);
                 pendingSeekTime = null;
             }
         });
@@ -704,6 +879,7 @@
         videoPlayer.addEventListener('timeupdate', () => {
             if (currentVideoIndex >= 0) {
                 updateSubtitle(videoPlayer.currentTime);
+                updateActiveChapter(videoPlayer.currentTime);
                 timeDisplay.textContent = formatTime(videoPlayer.currentTime);
                 saveProgress();
             }
